@@ -1,7 +1,9 @@
 v1/data.json
 v1/config.json
+v1/prompts.json
 __pycache__/
 *.pyc
 .venv/
 venv/
 .pytest_cache/
+docs
