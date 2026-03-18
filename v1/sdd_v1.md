@@ -97,10 +97,12 @@ graph TD
 | 5 | `python main.py get --id 999` | stderr 含 `Error: ID not found` | exit 1，stderr 含 "ID not found" |
 | 6 | 先 add 一筆 --tag t1、再 add 一筆無 tag；`list --tag t1` | 僅列出含 tag t1 的項目 | exit 0，list 輸出筆數=1，且含該筆 name，且不含無 tag 那筆的名稱（不綁 body，利於 v2 list 格式變更） |
 | 7 | 新增兩筆後 `python main.py diff --id1 1 --id2 2` | 輸出兩筆 body 差異或 `No differences.` | exit 0，stdout 含 "No differences" 或（含 `---`/`+++` 或 `id=1`/`id=2` 之 unified diff） |
-| 8 | `python main.py add`（未給 --name/--body） | usage hint（stdout 或 stderr 其一出現即可） | exit 2，stdout+stderr 合併輸出含 "Usage" 或 "Options" 或 "usage" |
+| 8 | `python main.py add`（未給 --name/--body） | usage hint（stdout 或 stderr 其一出現即可） | exit 2，stdout+stderr 合併輸出含選項說明或錯誤提示（依實作框架可能為 "Usage"／"Options"／"usage" 等） |
 | 9 | `python main.py list` 且尚無任何資料 | 空 list（無 `[id]` 條目行）或明確空狀態訊息 | exit 0，且 list 輸出筆數=0 或含空狀態關鍵字（如 no/prompt、無資料） |
 | 10 | `python main.py delete --id 999` | stderr 含 `Error: ID not found` | exit 1 |
-| 11 | 以 **process cwd = 非 repo root**（如暫存目錄）執行 `python main.py list`（無資料） | 與 repo root 時一致：exit 0，空 list | exit 0，且 list 輸出筆數=0 或含空狀態關鍵字（驗證資料路徑為絕對、不依賴 cwd） |
+| 11 | 以 **process cwd = 非 repo root**（如暫存目錄）執行 `python main.py list`（無資料）；或先 add 一筆再於非 repo root cwd 下 list | 與 repo root 時一致：exit 0，空 list 或含剛 add 之筆 | exit 0，且（list 輸出筆數=0 或含空狀態關鍵字）；或先 add 一筆、再以 process cwd= 非 repo root 執行 list，輸出含該筆 name（驗證讀寫路徑皆為絕對、不依賴 cwd） |
+
+**測試案例與程式對應**：表 #1–#10 ↔ test_01–test_10（§6.1–§6.10）；表 #10（delete 不存在）↔ test_11；表 #11（cwd 無關性）↔ test_12。
 
 測試案例 1–12 與上表對應（#7 涵蓋 body 相同與相異兩種情境；#10 為 delete 不存在的 id；#11 為 cwd 無關性）。以上為 v2.0 向下相容性驗證基準；v2.0 不得變更既有指令之參數名稱與輸出行為，僅可新增指令或參數。
 

@@ -15,6 +15,8 @@
 - **A/B 測試**：同一任務多版 prompt 各 add 一筆、打 tag，用 `list --tag` 篩選後以 `diff` 比較 body 差異，決定上線版本。
 - **回滾**：保留歷史版本於同一儲存，需要時 `get --id N` 取回舊版內容，無需另建版本庫。
 
+與 LangSmith／W&B 等雲端方案的取捨：本工具離線、無帳號、可自架，適合內網或規格驅動教學。
+
 ---
 
 ## v1.0 設計決策（Design Decisions）
@@ -91,7 +93,7 @@ v1 設計已預見上述方向，v2 僅需「實作新後端／註冊新指令�
 
 - **main.py**：Click 群組、add/list/get/delete/diff 五個指令，每指令內呼叫 `get_storage()` 取得 Storage（不在 import 時固定，利於注入與多後端）；add 後可經 `AFTER_ADD_HOOKS` 擴充副作用（v3 Webhook 等）。
 - **storage.py**：Storage ABC、`get_storage(backend=..., path=...)` 與 `set_storage_override()`；JSONStorage 支援 `PROMPTCTL_DATA_PATH`、atomic write；main 不直接依賴檔案路徑。
-- **v1/tests/**：test_sdd_compliance.py 對應 §6；conftest 強制自 repo root 執行；run_tests.sh 一鍵執行。
+- **v1/tests/**：test_sdd_compliance.py 對應 §6；conftest 在 cwd 非 repo root 時僅警告，測試仍以絕對路徑可重現；run_tests.sh 一鍵執行。
 
 **為何這樣拆（設計取捨）**：**diff 放在 main 而非 Storage**，因為 diff 屬於「展示／輸出」邏輯，不是儲存契約的一環；Storage 只負責 CRUD，保持單一職責。若 diff 放進 Storage，未來要支援「僅比對、不取回完整 body」或「伺服端 diff」時會讓介面膨脹。**展示與儲存分離**可讓 v2 換後端時不必改 diff 行為，僅 main 的輸出格式可依需求調整。**為何不拆 router + use-case**：v1 規模小，每指令僅數行、直接呼叫 storage + 輸出；拆成 router 與 use-case 多一層 indirection 與檔案，收益低；v2 若指令變多或需共用複雜邏輯再抽 use-case 不遲。**為何 get_storage 在 storage 不在 main**：後端實作與建構（路徑、backend、override）屬儲存關注點；main 只依賴「取得一個 Storage 實例」的介面，不應知道 JSON vs SQLite 或環境變數如何解讀，放在 storage 符合「誰負責誰建構」、main 保持薄層。
 

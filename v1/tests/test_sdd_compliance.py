@@ -55,7 +55,7 @@ def clean_state() -> None:
 
 
 class TestSDDCompliance:
-    """§6 測試案例 1–10：行為特徵驗證。"""
+    """§6 測試案例 1–12：行為特徵驗證。表 #1–#10↔test_01–test_10，#10↔test_11，#11↔test_12。"""
 
     def test_01_add(self, clean_state: None) -> None:
         """§6.1：add 後 stdout 含 Added 與名稱。"""
@@ -138,12 +138,16 @@ class TestSDDCompliance:
         assert "ID not found" in err
 
     def test_12_list_from_non_repo_root_cwd(self, clean_state: None) -> None:
-        """CLI 以絕對路徑讀寫資料；subprocess cwd 為非 repo root 時 list 仍 exit 0、行為與 repo root 一致。"""
+        """§6.11：CLI 讀寫皆用絕對路徑；cwd= 非 repo root 時 list 空則 exit 0，且 add 後於非 repo root cwd 下 list 仍見該筆。"""
         with tempfile.TemporaryDirectory() as tmp:
             cwd = Path(tmp)
             code, out, err = run_cmd(["list"], cwd=cwd)
+            assert code == 0, f"stderr: {err}"
+            assert _count_list_entries(out) == 0 or ("no" in out.lower() and "prompt" in out.lower())
+            run_cmd(["add", "--name", "cwd-check", "--body", "x"], cwd=REPO_ROOT)
+            code, out, err = run_cmd(["list"], cwd=cwd)
         assert code == 0, f"stderr: {err}"
-        assert _count_list_entries(out) == 0 or ("no" in out.lower() and "prompt" in out.lower())
+        assert "cwd-check" in out
 
 
 class TestSDDFullSequence:
