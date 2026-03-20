@@ -20,8 +20,13 @@ class Storage(ABC):
         ...
 
     @abstractmethod
-    def list_entries(self, tags: Optional[List[str]] = None) -> List[dict]:
-        """列出 prompt；若 tags 非空，篩選含任一 tag 的項目。"""
+    def list_entries(
+        self,
+        tags: Optional[List[str]] = None,
+        limit: Optional[int] = None,
+        reverse: bool = False,
+    ) -> List[dict]:
+        """列出 prompt；若 tags 非空則篩選；limit 為最多筆數；reverse 為 True 時新到舊。"""
         ...
 
     @abstractmethod
@@ -81,11 +86,19 @@ class JSONStorage(Storage):
         self._save(entries)
         return entry
 
-    def list_entries(self, tags: Optional[List[str]] = None) -> List[dict]:
+    def list_entries(
+        self,
+        tags: Optional[List[str]] = None,
+        limit: Optional[int] = None,
+        reverse: bool = False,
+    ) -> List[dict]:
         entries = self._load()
         if tags:
             entries = [e for e in entries if any(t in (e.get("tags") or []) for t in tags)]
-        return sorted(entries, key=lambda e: e["id"])
+        entries = sorted(entries, key=lambda e: e["id"], reverse=reverse)
+        if limit is not None and limit > 0:
+            entries = entries[:limit]
+        return entries
 
     def get_by_id(self, entry_id: int) -> Optional[dict]:
         for e in self._load():
