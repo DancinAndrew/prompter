@@ -13,6 +13,8 @@ REPO_ROOT = V1_DIR.parent
 if str(V1_DIR) not in sys.path:
     sys.path.insert(0, str(V1_DIR))
 
+from cross_version_isolation import pytest_collect_file  # noqa: E402,F401
+
 
 def pytest_configure(config: pytest.Config) -> None:
     """若未從 repo root 執行，只給出警告。

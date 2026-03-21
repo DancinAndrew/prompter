@@ -1,12 +1,32 @@
 # HW2 — SDD 規格驅動開發：Prompt 版本控管 CLI (promptctl)
 
+## 繳交目錄結構（對應課程要求）
+
+```
+<repo>/
+├── v1/
+│   ├── sdd_v1.md
+│   ├── main.py
+│   ├── requirements.txt
+│   └── …（storage.py、formatting.py、constants.py、tests/ 等）
+├── v2/
+│   ├── requirements_v2.md   ← 助教 Agent 產生
+│   ├── sdd_v2.md
+│   ├── main.py
+│   ├── requirements.txt
+│   └── …（同上模組與 tests/）
+└── README.md
+```
+
+開發用 **`.github/workflows/`**（Classroom CI）不在上表，與繳交規格並存。課程文件可放本機 `docs/`（本 repo **已** `.gitignore` `docs/`，避免與繳交樹混淆）。
+
 ## 專案簡介
 
 **promptctl** 為輕量 CLI，用於儲存、查詢與比對 Prompt 版本，對應 AI 落地時「哪個 prompt 產生哪個結果」的追蹤與 A/B 測試需求。相較代辦／記帳類題目，本題對應評分要的「真實 AI 落地痛點」，避免被歸為 CRUD 玩具。repo 同時包含 **v1.0**（凍結）與 **v2.0**（依 `v2/requirements_v2.md` 擴充）。
 
 - **v1.0**：version / add / list / get / export / delete / diff；JSON 儲存，Storage 抽象預留替換。add 支援 `--body` 或 `--file`；list 支援 `--limit`、`--reverse`、`--format text|json`；get 支援 `--body-only`；export 可將單筆 body 匯出至檔案或 stdout。
 - **程式碼規模**：作業要求約 200–500 行以 **`main.py` + `storage.py` + `formatting.py` + `constants.py` 合計**計入（薄 main、模組化）；v1 聲明見 `v1/sdd_v1.md` §1，v2 見 `v2/sdd_v2.md`。
-- **v2.0**：在**不變更** v1 已定義之既有指令參數與行為的前提下，新增 **`list --search`**、**`rename`**、**`update`**、資料欄位 **`version`**，並讓 **`diff`** 之 unified diff 標頭帶 **id／version**（`id=N (vK)`）。規格見 **`v2/sdd_v2.md`**，需求來源 **`v2/requirements_v2.md`**。
+- **v2.0**：在**不變更** v1 已定義之既有指令參數與行為的前提下，新增 **`list --search`**、**`rename`**、**`update`**、資料欄位 **`version`**，並讓 **`diff`** 之 unified diff 標頭帶 **id／version**（`id=N (vK)`）。**完整契約以 `v2/sdd_v2.md` 為準**。
 
 **從 v1.0 到 v2.0 的演化摘要**：v1 以 Storage 抽象、全 option CLI、tags 與 normalize 預留為前提；v2 在 **`v2/`** 擴充 `Storage`（`list_entries` 之 `search`、`rename`、`update`）、延伸 `formatting`（`get`／`list`／JSON 含 `version`、`format_diff_fromfile_tofile` 帶版本標籤），**未**換 SQLite、**未**新增 `migrate.py`（舊 JSON 無 `version` 於讀取時補齊為 1）。演化為「擴充模組與契約」而非重寫 v1。
 
@@ -94,6 +114,9 @@ v1 設計已預見上述方向；v2 以**擴充 `Storage` 與 `formatting`** 完
 
 ## v2.0 實作說明（對應 `v2/requirements_v2.md` 與 `v2/sdd_v2.md`）
 
+- **閱讀 PRD**：先逐條對 `v2/requirements_v2.md` 的驗收標準，再將可執行行為寫入 `v2/sdd_v2.md`（CLI／資料模型／錯誤／測試），最後才實作 `v2/main.py` 與 `storage`／`formatting`。
+- **模糊處**（例如 `update` 是否保留歷史 body）：依 PRD「刻意保留的模糊性」在 SDD 自圓其說並實作。
+
 ### 需求如何映射到 SDD／程式
 
 | PRD 需求 | SDD／實作落點 |
@@ -151,11 +174,13 @@ v1 設計已預見上述方向；v2 以**擴充 `Storage` 與 `formatting`** 完
 
 Mermaid 架構圖見 `v1/sdd_v1.md` §4；v2 完整圖與向下相容章節見 **`v2/sdd_v2.md`**。v2 額外指令／選項：list（`--search`）、`rename`、`update`；`get`／`list` 顯示 `version`；`diff` 標頭經 `format_diff_fromfile_tofile`。
 
-**前瞻（Web）**：若日後加網頁或 REST API，業務應與 CLI 一樣**只呼叫 `Storage`／`get_storage()`**，不直接讀寫資料檔；HTTP 層只做路由與序列化。**測試可重現**：repo 根目錄 **`conftest.py`** 在 pytest 收集 `v1/tests` 或 `v2/tests` 時會切換 `sys.path` 並清掉對方版本的同名模組（`formatting`、`storage` 等），避免同進程混跑時 import 錯版。
+**前瞻（Web）**：若日後加網頁或 REST API，業務應與 CLI 一樣**只呼叫 `Storage`／`get_storage()`**，不直接讀寫資料檔；HTTP 層只做路由與序列化。**測試可重現**：**`v1/cross_version_isolation.py`** 提供 `pytest_collect_file`，由 **`v1/tests/conftest.py`** 與 **`v2/tests/conftest.py`** 匯入；收集測試時切換 `sys.path` 並清掉對方版本的同名模組（`formatting`、`storage` 等），避免同進程混跑時 import 錯版。
 
 ---
 
 ## 環境需求與執行方式
+
+（以下章節對應課程 README 要求：**1 專案簡介**、**2 v1 設計決策**、**3 v2 實作**、**4 向下相容**、**5 架構演化**、**6 環境與執行**、**7 限制與 v3**；另含「繳交目錄」「應用情境」「架構與模組」等補充。）
 
 以下為**驗證與複製用**最小步驟；架構取捨與 trade-off 見「v1.0 設計決策」等上文章節。
 
@@ -179,8 +204,11 @@ bash tests/run_tests.sh   # 或自 repo root: pytest v1/tests/test_sdd_complianc
 
 ### v2.0（精簡步驟）
 
+課程範例有 `python migrate.py`（若需遷移）；**本 PRD 未要求換後端**，舊 JSON 無 `version` 於讀取時 normalize，**無 `v2/migrate.py`，請略過遷移步驟**。
+
 ```bash
 cd v2/ && pip install -r requirements.txt
+# python migrate.py   # 本專案不需要，略過
 python main.py --help
 python main.py list --help    # 含 --search：關鍵字搜尋 name／body（不分大小寫）
 # 自 repo root 跑 v2 全測試（含 §6 向下相容 + 需求一至四）

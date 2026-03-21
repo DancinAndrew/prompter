@@ -99,6 +99,20 @@
 
 （其餘參數與 v1.0 SDD 相同，此處不重複；實作以 `v1/sdd_v1.md` §2 為準，並以上表為 v2 增量。）
 
+### PRD 背景與驗收範圍對照（避免口語需求與凍結規格混淆）
+
+`requirements_v2.md` 之**背景說明**為客戶痛點敘事；**驗收標準**（該檔 §「驗收標準」）為可測行為。以下為常見**挑毛病點**之工程回覆，並凍結為本版契約：
+
+| 議題 | 說明 |
+|------|------|
+| **背景§第一（grep 式搜尋）** | 對應 **`list --search`**：`name`／`body` **子字串**、**不分大小寫**；**非** regex、**非**全文索引。與 `requirements_v2.md` **驗收標準 #1** 一致；細節見 §2 參數表與 `list` 小節。 |
+| **背景§第二（同名多版本演進線）** | 驗收清單**未**要求「依名稱聚合多 id」或「時間軸檢視」。本版以 **`version` 整數**（單一 id 上修改次數）、**`rename`**（保留 id／時間戳）、**`diff --id1/--id2`**（兩筆當前 body）回應「追蹤／改名／比對」；**未**實作「同一 logical prompt 跨多筆紀錄之家族檢視」——列為可能之 v3 範圍。 |
+| **背景§第三（修改與紀錄有關聯、不必重貼整段）** | 以 **`update`** 就地改 body，並以 **`version`** 遞增表「修訂次數」；**不**保留歷史 body 快照（PRD 允許之取捨，見 §2 `update` 設計取捨段）。 |
+| **`update` 新 body 與舊 body 完全相同** | 每次成功執行 **`update` 仍遞增 `version`**（視為一次修訂動作）。若日後需求為「內容未變則不遞增」，需另列規格與測試。 |
+| **`name` 是否全域唯一** | PRD 未要求；**允許**多筆同名，與 v1 一致。 |
+| **`--search` 語意** | **純子字串**、**不分大小寫**；**非** regex、**非**全文索引；避免客戶誤以為支援 `.*` 或效能保證。 |
+| **舊 JSON 結構異常** | 檔案非陣列或解析失敗時，實作以**空列表**處理可啟動；**生產環境**應備份資料檔（本工具不另做自動備份）。 |
+
 ---
 
 ## 3. 資料模型（Data Model）
@@ -154,9 +168,11 @@ sequenceDiagram
     CLI-->>User: stdout
 ```
 
+**與實作對齊說明**：上圖為 list **主路徑**；實際 `list_cmd` 在呼叫 `get_storage()` 前尚經 **`formatting.validate_limit`**；若篩選結果為空則只 **`empty_list_message()`** 早退、不呼叫 `format_list_as_json`／`format_entry_for_list`。架構圖未畫 **`click`**／**`difflib`**（標準庫／第三方），僅畫本專案模組。
+
 **Repository**：`Storage` ABC；`list_entries` 含 `search`；**`rename(entry_id, name)`**；**`update(entry_id, body)`** 遞增 `version`。v2 目前僅 `JSONStorage` 實作；持久化邊界與 v1 相同（prompt 資料僅經 `Storage`）。
 
-**未來 Web／HTTP 介面（前瞻）**：與 `v1/sdd_v1.md` §4 相同——新介面應**只依賴 `Storage`／`get_storage()`** 存取資料，不直接讀寫 `prompts.json`，以維持與 CLI 同一契約。**測試可重現性**：自 repo root 跑 `pytest v2/tests` 時，根目錄 **`conftest.py`** 會在收集階段隔離 v1／v2 同名頂層模組（`formatting`、`storage` 等），避免與 `v1/tests` 混跑時誤載入錯版模組。
+**未來 Web／HTTP 介面（前瞻）**：與 `v1/sdd_v1.md` §4 相同——新介面應**只依賴 `Storage`／`get_storage()`** 存取資料，不直接讀寫 `prompts.json`，以維持與 CLI 同一契約。**測試可重現性**：自 repo root 跑 `pytest v2/tests` 時，**`v1/cross_version_isolation.py`**（由 **`v2/tests/conftest.py`** 動態載入）會在收集階段隔離 v1／v2 同名頂層模組（`formatting`、`storage` 等），避免與 `v1/tests` 混跑時誤載入錯版模組。
 
 ---
 
@@ -222,9 +238,24 @@ sequenceDiagram
 | `list` 未帶 `--search` | 與 v1.0 完全相同 | ✅ |
 | `list` 之 `--tag`、`--limit`、`--reverse`、`--format` | 語意不變；`--search` 為新增可選參數 | ✅ |
 
-### 破壞性變更（Breaking Changes）
+### 破壞性變更（Breaking Changes）— Optional
 
 本版本**無** Breaking Changes。
+
+### 遷移策略（Migration Strategy）— Optional
+
+- 本 PRD **未**要求將 JSON 換成 SQLite 或引入 `migrate.py`。
+- 舊版 `prompts.json` 若無 `version` 欄位，於 **`JSONStorage` 讀取時**經 `_normalize_version` 視為 `1` 並寫回一致資料，**無需**離線遷移腳本。
+- 若未來改為 SQLite，可另增 `SQLiteStorage` 與選擇性 `migrate.py`，仍應經 `Storage` 埠、不繞過 CLI 契約。
+
+### 與 v1/sdd_v1.md §7（擴充預留）之對照
+
+| v1 §7 預留 | v2.0 狀態 |
+|------------|-----------|
+| Storage ABC／`get_storage`／換後端 | 仍為 `JSONStorage`；介面已擴充 `search`／`rename`／`update` |
+| 全 option、子指令擴充 | 新增 `rename`、`update`；`list` 新增 `--search` |
+| 新欄位 normalize | **`version`** 於讀取時補齊 |
+| `AFTER_ADD_HOOKS`（同步） | 行為保留；v2 未新增非同步需求 |
 
 ### 與 v1 程式碼目錄
 

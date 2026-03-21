@@ -102,7 +102,7 @@ graph TD
 
 ## 6. 測試案例（Test Cases）
 
-**執行環境**：建議自 repo root 執行（`cd <repo_root>` 後再跑 pytest 或 run_tests.sh）。CLI/storage 使用絕對路徑，故 cwd 非 repo root 時測試仍可通過；`v1/tests/conftest.py` 在非 repo root 時僅會警告。案例 #11 驗證 process cwd 非 repo root 時 `list` 行為不變。**可重現性**：若於同一次 pytest 進程內混跑 `v1/tests` 與 `v2/tests`，repo 根目錄之 **`conftest.py`** 會在收集測試時切換 `sys.path` 並清除對方版本之頂層模組（如 `formatting`、`storage`），避免誤 import 錯版導致結果不穩。
+**執行環境**：建議自 repo root 執行（`cd <repo_root>` 後再跑 pytest 或 run_tests.sh）。CLI/storage 使用絕對路徑，故 cwd 非 repo root 時測試仍可通過；`v1/tests/conftest.py` 在非 repo root 時僅會警告。案例 #11 驗證 process cwd 非 repo root 時 `list` 行為不變。**可重現性**：若於同一次 pytest 進程內混跑 `v1/tests` 與 `v2/tests`，**`v1/cross_version_isolation.py`**（由兩側 `tests/conftest.py` 匯入）會在收集測試時切換 `sys.path` 並清除對方版本之頂層模組（如 `formatting`、`storage`），避免誤 import 錯版導致結果不穩。
 
 執行方式：自 repo root 執行 `python v1/main.py ...` 或先 `cd v1` 再 `python main.py ...`。測試：`bash v1/tests/run_tests.sh` 或 `pytest v1/tests/test_sdd_compliance.py -v`。
 
