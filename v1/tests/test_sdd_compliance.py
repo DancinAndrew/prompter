@@ -5,11 +5,12 @@ SDD §6 測試案例自動化驗證 — 行為特徵（退出碼 + 關鍵字）�
 （若 cwd 非 repo root，conftest 只會警告，測試仍會使用絕對路徑確保可重現。）
 """
 
+import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 import pytest
 
@@ -51,6 +52,12 @@ def reset_data() -> None:
 def _count_list_entries(stdout: str) -> int:
     """list 輸出的條數：每筆為一行 '[id] name'。"""
     return sum(1 for line in stdout.splitlines() if line.strip().startswith("[") and "]" in line)
+
+
+def _list_heading_names(stdout: str) -> List[str]:
+    """自 text 格式 list 擷取每筆第一行 `[id] name`（與 v2 測試一致，避免全文子字串誤判）。"""
+    pat = re.compile(r"^\[(\d+)\]\s+(.+)$")
+    return [pat.match(line.strip()).group(2).strip() for line in stdout.splitlines() if pat.match(line.strip())]
 
 
 def _is_empty_list_output(stdout: str) -> bool:
@@ -126,8 +133,7 @@ class TestSDDCompliance:
         code, out, err = run_cmd(["list", "--tag", "t1"])
         assert code == 0, f"stderr: {err}"
         assert _count_list_entries(out) == 1
-        assert name_with_tag in out
-        assert name_without_tag not in out
+        assert _list_heading_names(out) == [name_with_tag]
 
     def test_07_diff(self, clean_state: None) -> None:
         """§6.7：兩筆 body 相同則 No differences；不同則有 diff 輸出。"""

@@ -2,13 +2,13 @@
 
 ## 專案簡介
 
-**promptctl** 為輕量 CLI，用於儲存、查詢與比對 Prompt 版本，對應 AI 落地時「哪個 prompt 產生哪個結果」的追蹤與 A/B 測試需求。相較代辦／記帳類題目，本題對應評分要的「真實 AI 落地痛點」，避免被歸為 CRUD 玩具。本作業僅繳交 **v1.0**（v2.0 由助教 Agent 產生需求後再實作）。
+**promptctl** 為輕量 CLI，用於儲存、查詢與比對 Prompt 版本，對應 AI 落地時「哪個 prompt 產生哪個結果」的追蹤與 A/B 測試需求。相較代辦／記帳類題目，本題對應評分要的「真實 AI 落地痛點」，避免被歸為 CRUD 玩具。repo 同時包含 **v1.0**（凍結）與 **v2.0**（依 `v2/requirements_v2.md` 擴充）。
 
 - **v1.0**：version / add / list / get / export / delete / diff；JSON 儲存，Storage 抽象預留替換。add 支援 `--body` 或 `--file`；list 支援 `--limit`、`--reverse`、`--format text|json`；get 支援 `--body-only`；export 可將單筆 body 匯出至檔案或 stdout。
-- **程式碼規模**：作業要求約 200–500 行以 **`v1/main.py` + `storage.py` + `formatting.py` + `constants.py` 合計**計入（薄 main、模組化）；正式聲明見 `v1/sdd_v1.md` §1。
-- **v2.0**：待 `v2/requirements_v2.md` 產生後，依需求擴充並保持向下相容。**本提交之評分範圍為 v1**；下方「v2.0 實作說明」為階段二占位，非本次必繳內容。
+- **程式碼規模**：作業要求約 200–500 行以 **`main.py` + `storage.py` + `formatting.py` + `constants.py` 合計**計入（薄 main、模組化）；v1 聲明見 `v1/sdd_v1.md` §1，v2 見 `v2/sdd_v2.md`。
+- **v2.0**：在**不變更** v1 已定義之既有指令參數與行為的前提下，新增 **`list --search`**、**`rename`**、**`update`**、資料欄位 **`version`**，並讓 **`diff`** 之 unified diff 標頭帶 **id／version**（`id=N (vK)`）。規格見 **`v2/sdd_v2.md`**，需求來源 **`v2/requirements_v2.md`**。
 
-**從 v1.0 到 v2.0 的演化摘要**：v1 以「可擴充」為前提設計（Storage 抽象、全 option CLI、tags 預留），v2 將在**不變更既有 add/list/get/delete/diff 介面**的前提下，依 Agent 產生的需求加入新後端（如 SQLite）、新指令或新欄位；演化方式為「擴充」而非「重寫」。
+**從 v1.0 到 v2.0 的演化摘要**：v1 以 Storage 抽象、全 option CLI、tags 與 normalize 預留為前提；v2 在 **`v2/`** 擴充 `Storage`（`list_entries` 之 `search`、`rename`、`update`）、延伸 `formatting`（`get`／`list`／JSON 含 `version`、`format_diff_fromfile_tofile` 帶版本標籤），**未**換 SQLite、**未**新增 `migrate.py`（舊 JSON 無 `version` 於讀取時補齊為 1）。演化為「擴充模組與契約」而非重寫 v1。
 
 ---
 
@@ -82,25 +82,43 @@
 
 ## v1 → v2 擴充路徑一覽（前瞻性）
 
-| v2 需求類型 | v1 預留方式 | v2 實際改動 |
-|-------------|-------------|-------------|
-| 替換儲存（JSON → SQLite） | Storage ABC + `get_storage()` | 新增 `SQLiteStorage`，在 `get_storage()` 或設定中回傳該實例；main 不改。 |
-| 新增指令（export、search 等） | 全 option、無位置參數 | 在 Click 群組註冊新子指令；既有 add/list/get/delete/diff 不變。 |
-| 新增欄位（metadata、version） | 儲存為 list of dict，讀取 normalize | 儲存層讀取時補齊預設值；舊資料相容，無 migration 強制。 |
+| v2 需求類型 | v1 預留方式 | v2 實際改動（本 repo） |
+|-------------|-------------|------------------------|
+| 替換儲存（JSON → SQLite） | Storage ABC + `get_storage()` | **未**換後端；仍為 `JSONStorage`，降低作業範圍與驗收複雜度。 |
+| 新增指令／選項 | 全 option、無位置參數 | 新增子指令 `rename`、`update`；`list` 新增 `--search`；既有子指令參數名稱不變。 |
+| 新增欄位 `version` | list of dict + 讀取 normalize | `_normalize_version`：`version` 預設 1；`add` 寫入 1；`update` 遞增；舊檔無欄位不需手動遷移。 |
 
-v1 設計已預見上述方向，v2 僅需「實作新後端／註冊新指令／擴充欄位」，**無需改動既有 CLI 契約與 main 流程**，符合「小幅擴充而非重構」。
+v1 設計已預見上述方向；v2 以**擴充 `Storage` 與 `formatting`** 完成 PRD，**無需**改動 v1 已定義之 CLI 契約（僅新增 optional／新指令）。
 
 ---
 
-## v2.0 實作說明（階段二占位，非本次 v1 繳交範圍）
+## v2.0 實作說明（對應 `v2/requirements_v2.md` 與 `v2/sdd_v2.md`）
 
-助教 Agent 發布 `v2/requirements_v2.md` 後，將在此補：需求條目如何映射到 SDD（儲存／CLI／資料模型／錯誤契約）、遷移與 Adapter 等實作選擇。v1 已預留 `Storage`、全 option CLI、§6 向下相容測試基準，見上文「v1 → v2 擴充路徑」與「向下相容性實作細節」。
+### 需求如何映射到 SDD／程式
+
+| PRD 需求 | SDD／實作落點 |
+|----------|----------------|
+| **需求一** `list --search` | `v2/sdd_v2.md` §2 `list`；`Storage.list_entries(..., search=...)`；`storage._entry_matches_search` |
+| **需求二** `rename` | §2 `rename`；`Storage.rename`；`validate_name` 與 `get`／`delete` 錯誤一致 |
+| **需求三** `update`／`version` | §2 `update`、§3 `version`；`Storage.update`；`get`／`list`／JSON 顯示 `version` |
+| **需求四** `diff` 標頭 | §2 `diff`；`formatting.format_diff_fromfile_tofile(id1, id2, entry1, entry2)`；`diff` 仍僅 `--id1`／`--id2` |
+
+### 非顯而易見的實作選擇（Trade-off）
+
+- **`list --search` 大小寫**：採**不分大小寫**之子字串比對（關鍵字與 name／body 皆轉小寫）。理由：符合「grep 直覺」、減少使用者輸入負擔；若要做全文索引或大小寫敏感搜尋，可另加旗標，但 PRD 只要求文件載明策略——**本 README**、`v2/sdd_v2.md`、**`python v2/main.py list --help`** 均已說明。
+- **`update` 不保留舊 body 快照**：單一 `body` 欄位就地覆寫；歷史僅以 **`version` 整數**表「改過幾次」。理由：資料結構簡單、與現有 `diff`（兩筆**不同 id** 之當前 body）一致；若需同一 id 多版本內容，需另開欄位或指令（見 `v2/sdd_v2.md` 取捨段）。
+- **`diff` 標頭**：標籤在 **`formatting`** 產生，避免 `Storage` 承擔展示；entry 若缺 `version` 鍵或無法轉 int，標籤退回僅 **`id=N`**，不拋錯（PRD 要求 graceful）。
+
+### 向下相容（實務）
+
+- **`v1/` 未修改**；驗證以 `v2/tests/test_sdd_compliance.py` 跑 `v2/main.py`，對應 `v1/sdd_v1.md` §6 #1–#12 行為特徵。
+- v2 在 `get`／`list` 增加 **`version`** 相關輸出屬**附加資訊**；§6 通過條件仍以關鍵字／exit code 為主，不因多一行而失效。
 
 ---
 
 ## 向下相容性實作細節
 
-- **不修改 v1.0 介面**：v2 的 add/list/get/delete/diff 之參數名稱、行為、退出碼（id 不存在→1、必填缺失→2）與 v1 一致；新功能以**新子指令或新 option** 方式加入，不覆寫既有語意。
+- **不修改 v1.0 介面**：v2 的 add/list/get/export/delete/diff 之**既有**參數名稱、行為、退出碼（id 不存在→1、必填缺失→2）與 v1 一致；新功能以**新子指令**（`rename`、`update`）或 **list 之新 option**（`--search`）加入，不覆寫既有語意。
 - **儲存層替換**：透過 `get_storage()` 回傳新實作（如 `SQLiteStorage`），main 或 v2 的 CLI 仍只依賴 `Storage` ABC，無需改呼叫端。
 - **Workaround / Adapter**：若 v2 需同時支援「讀取舊版 JSON」與「寫入新後端」，將在儲存層實作 **Adapter 或遷移腳本**（如 `migrate.py` 一鍵將 `prompts.json` 匯入 SQLite），避免在指令層出現分支邏輯；若無雙寫需求，則僅新後端實作，無需 Adapter。
 
@@ -108,14 +126,14 @@ v1 設計已預見上述方向，v2 僅需「實作新後端／註冊新指令�
 
 ## 架構演化比較
 
-| 面向 | v1.0 | v2.0（預期／待實作） |
-|------|------|----------------------|
-| 儲存層 | JSON 檔案（`JSONStorage`） | SQLite + 可選快取（依需求） |
-| CLI 框架 | click | click 或 typer（依需求） |
-| 模組數量 | main + storage + constants + formatting | 視需求增加（如 migrate、cache、新指令模組） |
-| 測試方式 | pytest + 行為特徵（exit code + 關鍵字） | 延續並擴充，可加 unittest 或整合測試 |
+| 面向 | v1.0 | v2.0（本 repo 實作） |
+|------|------|------------------------|
+| 儲存層 | JSON（`JSONStorage`） | 同左；擴充 `list_entries`／`rename`／`update` 與 `_normalize_version` |
+| CLI 框架 | click | click（未換 Typer） |
+| 模組 | `v1/main.py` + storage + formatting + constants | `v2/` 同樣四模組；主程式仍薄、邏輯在 storage／formatting |
+| 測試 | `v1/tests/test_sdd_compliance.py` | 上述 + `v2/tests/test_req01_search.py` … `test_req04_diff_headers.py` |
 
-**觸發條件（避免 v1 過度設計）**：`migrate` 僅在 v2 PRD 要求「從 v1 JSON 遷移至 SQLite／其他後端」時新增；`cache` 僅在「高頻 list／大量資料導致 I/O 成瓶頸」時再評估，否則維持 Storage 直讀即可。
+**未實作之預留**：SQLite／`migrate.py` 未加入——PRD 未要求換後端，舊資料以讀取時 normalize 即可。
 
 ---
 
@@ -131,7 +149,9 @@ v1 設計已預見上述方向，v2 僅需「實作新後端／註冊新指令�
 
 **細節對照**：**diff 放在 main 而非 Storage**，因為 diff 屬於「展示／輸出」邏輯，不是儲存契約的一環；Storage 只負責 CRUD，保持單一職責。若 diff 放進 Storage，未來要支援「僅比對、不取回完整 body」或「伺服端 diff」時會讓介面膨脹。**展示與儲存分離**可讓 v2 換後端時不必改 diff 行為，僅 main 的輸出格式可依需求調整。**為何不拆 router + use-case**：v1 規模小，每指令僅數行、直接呼叫 storage + 輸出；拆成 router 與 use-case 多一層 indirection 與檔案，收益低；v2 若指令變多或需共用複雜邏輯再抽 use-case 不遲。**為何 get_storage 在 storage 不在 main**：後端實作與建構（路徑、backend、override）屬儲存關注點；main 只依賴「取得一個 Storage 實例」的介面，不應知道 JSON vs SQLite 或環境變數如何解讀，放在 storage 符合「誰負責誰建構」、main 保持薄層。
 
-Mermaid 架構圖見 `v1/sdd_v1.md` §4。main 指令與參數對應：add（--body/--file）、list（--limit、--reverse、--format）、get（--body-only）、export（--output）、Storage 介面見 storage.py。
+Mermaid 架構圖見 `v1/sdd_v1.md` §4；v2 完整圖與向下相容章節見 **`v2/sdd_v2.md`**。v2 額外指令／選項：list（`--search`）、`rename`、`update`；`get`／`list` 顯示 `version`；`diff` 標頭經 `format_diff_fromfile_tofile`。
+
+**前瞻（Web）**：若日後加網頁或 REST API，業務應與 CLI 一樣**只呼叫 `Storage`／`get_storage()`**，不直接讀寫資料檔；HTTP 層只做路由與序列化。**測試可重現**：repo 根目錄 **`conftest.py`** 在 pytest 收集 `v1/tests` 或 `v2/tests` 時會切換 `sys.path` 並清掉對方版本的同名模組（`formatting`、`storage` 等），避免同進程混跑時 import 錯版。
 
 ---
 
@@ -139,7 +159,9 @@ Mermaid 架構圖見 `v1/sdd_v1.md` §4。main 指令與參數對應：add（--b
 
 以下為**驗證與複製用**最小步驟；架構取捨與 trade-off 見「v1.0 設計決策」等上文章節。
 
-**Python**：3.9+ 可執行（本 repo 測試曾於 3.9.6 通過）；課程建議 **3.10+**。依賴見各版 `requirements.txt`（v1：click、pytest）。**為何 v1 不引 Typer／rich**：v1 刻意僅用 click，減少堆疊深度與依賴數，方便助教／Agent 一鍵 `pip install` 與對照 SDD；若 v2 需要彩色輸出、進度條或更複雜的型別驅動註冊，再評估 Typer 或 rich 的引入成本。
+**Python**：課程建議 **3.10+**（與 CI 容器一致）。依賴見各版 `requirements.txt`（click、pytest）。**為何 v1 不引 Typer／rich**：v1 刻意僅用 click，減少堆疊深度與依賴數，方便助教／Agent 一鍵 `pip install` 與對照 SDD；若 v2 需要彩色輸出、進度條或更複雜的型別驅動註冊，再評估 Typer 或 rich 的引入成本。
+
+**GitHub Actions**：`.github/workflows/classroom.yml` 會檢查 `v1/`、`v2/` 必要檔、`README.md` 存在，並執行 `python v1/main.py --help` 與 `python v2/main.py --help`（與 `docs/HW2.md` §CI 對齊；通過不代表功能分全拿）。
 
 **執行環境的取捨**：CLI 與 storage 依 `__file__` 與 `PROMPTCTL_DATA_PATH` 解析資料路徑，**不依賴 process cwd**，故在任意目錄執行 `python main.py` 都會讀寫同一資料檔；測試亦以絕對路徑為準，cwd 不影響結果。建議自 repo root 執行 `run_tests.sh` 是為了與文件、腳本路徑一致，避免誤用相對路徑；若 v2 支援多後端／多租戶，將改為依環境變數或 `--tenant` 選資料源，屆時測試需顯式設定 `PROMPTCTL_DATA_PATH` 以隔離案例。**Trade-off**：v1 不支援並發寫入同一 JSON（無 file lock），多 process 同時 add 可能競態；v2 換 SQLite 可解決。
 
@@ -153,64 +175,26 @@ python main.py list
 bash tests/run_tests.sh   # 或自 repo root: pytest v1/tests/test_sdd_compliance.py -v
 ```
 
-### v1.0（完整功能驗證：一條龍指令）
+手動覆蓋所有子指令（`add --file`、`list --tag`／`--format json`、`diff`、`export`、`PROMPTCTL_DATA_PATH` 等）時，依 `v1/sdd_v1.md` §2 表格組合即可；**驗收以 `tests/run_tests.sh`／pytest 為準**。
 
-以下在 **`v1/` 目錄**執行；用 **`PROMPTCTL_DATA_PATH`** 指向 `demo-prompts.json`，**不會改動**你預設的 `prompts.json`。流程涵蓋：`version`、`add`（`--body`／`--file`、`--tag`）、`list`（`--tag`／`--reverse`／`--limit`／`--format json`）、`get`（含 `--body-only`）、`diff`（先比兩筆相同 body → `No differences.`，再比相異）、`export`（`-o` 與 stdout）、`delete`。
-
-```bash
-cd v1 && pip install -r requirements.txt
-
-export PROMPTCTL_DATA_PATH="$(pwd)/demo-prompts.json"
-rm -f "$PROMPTCTL_DATA_PATH"
-
-python main.py --help
-python main.py version
-
-# 兩筆 body 完全相同，供 diff 驗證「無差異」
-python main.py add --name "same-a" --body "Identical body for diff test."
-python main.py add --name "same-b" --body "Identical body for diff test."
-# 第三筆不同 body + tag，供 list --tag 與「有差異」的 diff
-python main.py add --name "unique" --body "Different line for diff." --tag demo
-
-python main.py list
-python main.py list --tag demo
-python main.py list --reverse --limit 2
-python main.py list --format json
-
-python main.py get --id 1
-python main.py get --id 3 --body-only
-
-python main.py diff --id1 1 --id2 2
-python main.py diff --id1 1 --id2 3
-
-# add --file（utf-8 小檔）
-printf '%s\n' 'Body loaded from file.' > /tmp/pctl-demo.txt
-python main.py add --name "from-file" --file /tmp/pctl-demo.txt --tag file
-
-# export：寫檔與 stdout
-python main.py export --id 1 -o /tmp/pctl-out.txt && cat /tmp/pctl-out.txt
-python main.py export --id 4
-
-python main.py delete --id 2
-python main.py list
-
-# 清理 demo 產物
-rm -f "$PROMPTCTL_DATA_PATH" /tmp/pctl-demo.txt /tmp/pctl-out.txt
-unset PROMPTCTL_DATA_PATH
-```
-
-**id 對照（未刪除 id 2 前）**：1、2 為同文；3 為 `unique`；4 為 `from-file`。刪除 2 後 id 不回收，列表仍為 1、3、4。
-
-自動化測試仍以 **`bash tests/run_tests.sh`**（或 repo root 的 `pytest v1/tests/test_sdd_compliance.py -v`）為準。
-
-### v2.0（待 v2 實作後啟用）
+### v2.0（精簡步驟）
 
 ```bash
-cd v2/
-pip install -r requirements.txt
-python migrate.py        # 若需從 v1 JSON 遷移資料，否則略過
+cd v2/ && pip install -r requirements.txt
 python main.py --help
+python main.py list --help    # 含 --search：關鍵字搜尋 name／body（不分大小寫）
+# 自 repo root 跑 v2 全測試（含 §6 向下相容 + 需求一至四）
+pytest v2/tests/ -v
 ```
+
+**v2 功能速查（契約摘要；細節以 `v2/sdd_v2.md` §2 為準，非操作教學）**
+
+| 能力 | 指令／選項 |
+|------|------------|
+| 關鍵字搜尋（name 或 body 子字串，**不分大小寫**；與 `--tag` 併用為 AND） | `list --search "關鍵字"` |
+| 只改名、保留 id／created_at／body／tags／version | `rename --id N --name "新名稱"` |
+| 改 body、`version` 每次 +1 | `update --id N --body "..."` 或 `--file PATH` |
+| 兩筆 body 差異；標頭顯示 `id` 與 `(v版號)` | `diff --id1 A --id2 B` |
 
 ---
 
@@ -223,6 +207,12 @@ python main.py --help
 - **list 輸出**：body 僅預覽前 80 字元（由 constants.BODY_PREVIEW_LEN 控制）；`--format json` 可輸出完整 JSON 供腳本使用。**Trade-off**：預設 text 避免洗版，完整內容可 `get --id` 或 `list --format json`。
 - **add --file**：僅支援 utf-8 編碼；檔案不存在或無法讀取時 exit 2 並輸出錯誤訊息。
 - **list --limit**：須為正整數，否則 exit 2。
+
+### 目前版本限制（v2）
+
+- **儲存**：仍為單機 JSON，無並發鎖（與 v1 相同）；大量資料時 `list --search` 為記憶體內篩選，效能非本作主軸。
+- **update**：不保留舊 body；僅能 diff **兩筆不同 id** 的當前內容。
+- **list --search**：不分大小寫、子字串；非 regex、非全文索引。
 
 ### 若有 v3.0 的設計方向
 

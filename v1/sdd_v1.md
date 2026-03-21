@@ -78,6 +78,8 @@ graph TD
 
 **持久化邊界**：prompt 紀錄（`prompts.json` 或日後其他後端）**僅**經由 `Storage` 實作讀寫；main 不直接 `open`／`json.load` 資料檔。`add --file` 從**使用者指定路徑**讀入 body、`export --output` 將 body 寫入**使用者指定路徑**，屬 CLI 與使用者的檔案契約，與儲存層分離。**`JSONStorage`** 為 `Storage` 抽象之 v1 具體實作；v2 可新增例如 `SQLiteStorage` 或 Adapter（雙寫／遷移）而不改 CLI 對 `Storage` 的呼叫方式。
 
+**未來 Web／HTTP 介面（前瞻）**：若新增網頁或 REST API，業務邏輯應與 CLI 相同，**僅透過 `Storage`（或 `get_storage()`）** 存取 prompt 資料，**不**繞過 Repository 直接讀寫 `prompts.json`；HTTP 層只處理路由、認證、請求／回應格式，與持久化細節隔離。
+
 - **main.py**：Click 群組註冊 version / add / list / get / export / delete / diff。add 支援 `--body` 或 `--file`；list 支援 `--limit`、`--reverse`、`--format text|json`；get 支援 `--body-only`；export 支援 `--id` 與 `--output`。每指令內呼叫 `get_storage()` 取得 Storage；驗證與輸出委由 `formatting`、常數取自 `constants`。add 成功後依序呼叫 `AFTER_ADD_HOOKS`（v1 為空）。
 - **constants.py**：集中 VERSION、BODY_PREVIEW_LEN、ENCODING 等常數，利於測試與調整。
 - **formatting.py**：list/get/export/diff 之輸出格式化與 name/body/limit 驗證，保持 main 可讀性。
@@ -100,7 +102,7 @@ graph TD
 
 ## 6. 測試案例（Test Cases）
 
-**執行環境**：建議自 repo root 執行（`cd <repo_root>` 後再跑 pytest 或 run_tests.sh）。CLI/storage 使用絕對路徑，故 cwd 非 repo root 時測試仍可通過；conftest 僅會警告。案例 #11 驗證 process cwd 非 repo root 時 `list` 行為不變。
+**執行環境**：建議自 repo root 執行（`cd <repo_root>` 後再跑 pytest 或 run_tests.sh）。CLI/storage 使用絕對路徑，故 cwd 非 repo root 時測試仍可通過；`v1/tests/conftest.py` 在非 repo root 時僅會警告。案例 #11 驗證 process cwd 非 repo root 時 `list` 行為不變。**可重現性**：若於同一次 pytest 進程內混跑 `v1/tests` 與 `v2/tests`，repo 根目錄之 **`conftest.py`** 會在收集測試時切換 `sys.path` 並清除對方版本之頂層模組（如 `formatting`、`storage`），避免誤 import 錯版導致結果不穩。
 
 執行方式：自 repo root 執行 `python v1/main.py ...` 或先 `cd v1` 再 `python main.py ...`。測試：`bash v1/tests/run_tests.sh` 或 `pytest v1/tests/test_sdd_compliance.py -v`。
 
@@ -114,7 +116,7 @@ graph TD
 | 3b | `add --name "x" --file PATH`（PATH 為含內容之檔案） | 新增成功，get --id 1 輸出含該檔案內容 | exit 0，Added 含名稱；get 輸出含檔案 body 內容（對應 test_03b） |
 | 4 | `python main.py delete --id 1` | stdout 含 `Deleted:`、id 與名稱 | exit 0，stdout 含 "Deleted" 且含 "p1" |
 | 5 | `python main.py get --id 999` | stderr 含 `Error: ID not found` | exit 1，stderr 含 "ID not found" |
-| 6 | 先 add 一筆 --tag t1、再 add 一筆無 tag；`list --tag t1` | 僅列出含 tag t1 的項目 | exit 0，list 輸出筆數=1，且含該筆 name，且不含無 tag 那筆的名稱（不綁 body，利於 v2 list 格式變更） |
+| 6 | 先 add 一筆 --tag t1、再 add 一筆無 tag；`list --tag t1` | 僅列出含 tag t1 的項目 | exit 0，list 輸出筆數=1；**自動化測試**以每筆條目第一行 `[id] name` 擷取之 name 列表比對（與「全文不含另一 name」等價且較不易受 body 子字串干擾） |
 | 7a | 新增兩筆 body 相同後 `python main.py diff --id1 1 --id2 2` | 輸出 `No differences.` | exit 0，stdout 含 "No differences" |
 | 7b | 新增兩筆 body 不同後 `python main.py diff --id1 1 --id2 2` | 輸出兩筆 body 差異 | exit 0，stdout 非空且**不含** "No differences"；**v1 實作**為 `difflib.unified_diff`，通過條件另須滿足下列**任一**：stdout 含 unified diff 慣用標記 `---` 或 `+++`，**或** stdout 同時含 `id=1` 與 `id=2`（fromfile/tofile 標籤，見 `formatting.format_diff_fromfile_tofile`）。若未來 v2+ 改為其他 diff 格式，須在 SDD 另列該格式之可驗證特徵，不得與自動化測試脫鉤。 |
 | 8 | `python main.py add`（未給 --name/--body） | usage hint 或錯誤訊息 | exit 2，且（stderr 含 "Error" 或 "Must provide" 或 "required"）**或**（stdout+stderr 合併含 "Usage"／"Options"／"usage"），二擇一即通過，避免綁死框架文案 |
