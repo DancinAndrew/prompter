@@ -13,60 +13,40 @@ jobs:
     container:
       image: python:3.10-slim
     if: github.actor != 'github-classroom[bot]'
-
+    
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Check v1/sdd_v1.md
-      id: check-sdd
-      uses: classroom-resources/autograding-command-grader@v1
-      with:
-        test-name: Check v1/sdd_v1.md
-        setup-command: ''
-        command: 'test -f v1/sdd_v1.md'
-        timeout: 10
-        max-score: 25
-
-    - name: Check v1/main.py
-      id: check-main
-      uses: classroom-resources/autograding-command-grader@v1
-      with:
-        test-name: Check v1/main.py
-        setup-command: ''
-        command: 'test -f v1/main.py'
-        timeout: 10
-        max-score: 25
-
-    - name: Run python v1/main.py --help
-      id: run-help
-      uses: classroom-resources/autograding-command-grader@v1
-      with:
-        test-name: Run python v1/main.py --help
-        setup-command: 'if [ -f v1/requirements.txt ]; then pip install -r v1/requirements.txt; fi'
-        command: 'python v1/main.py --help'
-        timeout: 10
-        max-score: 15
-
     - name: Check v2/sdd_v2.md
-      id: check-v2-sdd
+      id: check-sdd
       uses: classroom-resources/autograding-command-grader@v1
       with:
         test-name: Check v2/sdd_v2.md
         setup-command: ''
         command: 'test -f v2/sdd_v2.md'
         timeout: 10
-        max-score: 5
+        max-score: 25
 
     - name: Check v2/main.py
-      id: check-v2-main
+      id: check-main
       uses: classroom-resources/autograding-command-grader@v1
       with:
         test-name: Check v2/main.py
         setup-command: ''
         command: 'test -f v2/main.py'
         timeout: 10
-        max-score: 5
+        max-score: 25
+
+    - name: Run main.py help
+      id: run-help
+      uses: classroom-resources/autograding-command-grader@v1
+      with:
+        test-name: Run python v2/main.py --help
+        setup-command: 'if [ -f v2/requirements.txt ]; then pip install -r v2/requirements.txt; fi'
+        command: 'python v2/main.py --help'
+        timeout: 10
+        max-score: 25
 
     - name: Check README.md
       id: check-readme
@@ -76,17 +56,7 @@ jobs:
         setup-command: ''
         command: 'test -f README.md'
         timeout: 10
-        max-score: 5
-
-    - name: Run python v2/main.py --help
-      id: run-v2-help
-      uses: classroom-resources/autograding-command-grader@v1
-      with:
-        test-name: Run python v2/main.py --help
-        setup-command: 'if [ -f v2/requirements.txt ]; then pip install -r v2/requirements.txt; fi'
-        command: 'python v2/main.py --help'
-        timeout: 10
-        max-score: 20
+        max-score: 25
 
     - name: Autograding Reporter
       uses: classroom-resources/autograding-grading-reporter@v1
@@ -94,9 +64,8 @@ jobs:
         CHECK-SDD_RESULTS: "${{ steps.check-sdd.outputs.result }}"
         CHECK-MAIN_RESULTS: "${{ steps.check-main.outputs.result }}"
         RUN-HELP_RESULTS: "${{ steps.run-help.outputs.result }}"
-        CHECK-V2-SDD_RESULTS: "${{ steps.check-v2-sdd.outputs.result }}"
-        CHECK-V2-MAIN_RESULTS: "${{ steps.check-v2-main.outputs.result }}"
         CHECK-README_RESULTS: "${{ steps.check-readme.outputs.result }}"
-        RUN-V2-HELP_RESULTS: "${{ steps.run-v2-help.outputs.result }}"
       with:
-        runners: check-sdd,check-main,run-help,check-v2-sdd,check-v2-main,check-readme,run-v2-help
+        runners: check-sdd,check-main,run-help,check-readme
+
+# This is the CI for V2
