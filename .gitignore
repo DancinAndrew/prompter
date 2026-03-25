@@ -10,3 +10,5 @@ __pycache__/
 venv/
 .pytest_cache/
 docs
+.claude
+HW2.md
