@@ -1,6 +1,9 @@
 v1/data.json
 v1/config.json
 v1/prompts.json
+v2/prompts.json
+v2/data.json
+CLAUDE.md
 __pycache__/
 *.pyc
 .venv/

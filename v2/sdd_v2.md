@@ -170,6 +170,25 @@ sequenceDiagram
 
 **與實作對齊說明**：上圖為 list **主路徑**；實際 `list_cmd` 在呼叫 `get_storage()` 前尚經 **`formatting.validate_limit`**；若篩選結果為空則只 **`empty_list_message()`** 早退、不呼叫 `format_list_as_json`／`format_entry_for_list`。架構圖未畫 **`click`**／**`difflib`**（標準庫／第三方），僅畫本專案模組。
 
+**update 指令流程（v2.0 最複雜功能）**：
+
+```mermaid
+flowchart TD
+    A["User: update --id N --body TEXT / --file PATH"] --> B{body 與 file 皆未提供？}
+    B -- 是 --> C["validate_body 拋 ValueError → exit 2"]
+    B -- 否 --> D{使用 --file？}
+    D -- 是 --> E["_read_body_from_file(path)"]
+    D -- 否 --> F["body = TEXT"]
+    E --> G["validate_body(body)"]
+    F --> G
+    G -- 不合法 --> C
+    G -- 合法 --> H["storage.update(entry_id, body)"]
+    H --> I{entry 存在？}
+    I -- 否 --> J["exit_id_not_found() → exit 1"]
+    I -- 是 --> K["body 覆寫 · version += 1 · _save()"]
+    K --> L["stdout: Updated: [id] name (version N)"]
+```
+
 **Repository**：`Storage` ABC；`list_entries` 含 `search`；**`rename(entry_id, name)`**；**`update(entry_id, body)`** 遞增 `version`。v2 目前僅 `JSONStorage` 實作；持久化邊界與 v1 相同（prompt 資料僅經 `Storage`）。
 
 **未來 Web／HTTP 介面（前瞻）**：與 `v1/sdd_v1.md` §4 相同——新介面應**只依賴 `Storage`／`get_storage()`** 存取資料，不直接讀寫 `prompts.json`，以維持與 CLI 同一契約。**測試可重現性**：自 repo root 跑 `pytest v2/tests` 時，**`v1/cross_version_isolation.py`**（由 **`v2/tests/conftest.py`** 動態載入）會在收集階段隔離 v1／v2 同名頂層模組（`formatting`、`storage` 等），避免與 `v1/tests` 混跑時誤載入錯版模組。

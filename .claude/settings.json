@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python v1/main.py --help)",
+      "Bash(python v2/main.py --help)",
+      "Bash(grep -v '^\\\\s*$')",
+      "Bash(python -m pytest v1/tests/test_sdd_compliance.py -v)",
+      "Bash(python -m pytest v2/tests/ -v)",
+      "Bash(python -m pytest v1/tests/test_sdd_compliance.py -q)",
+      "Bash(python -m pytest v2/tests/ -q)"
+    ]
+  }
+}
